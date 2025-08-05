@@ -23,16 +23,19 @@ def generate_summary(event):
     description = event.get("description", "")
 
     prompt = f"""
-以下はイベントのタイトルと説明です。このイベントについて、参加を促すような、砕けすぎず・真面目すぎない一言紹介文を1つ作ってください（50文字以内で、ですます調／敬体）:
+以下はイベントのタイトルと説明です。
+- タイトル: {title}
+- 説明: {description}
+
+このイベントについて、参加を促すような、砕けすぎず・真面目すぎない一言紹介文を1つ作ってください（100文字以内で、ですます調／敬体）
 提案モデル｛（提案）（問題回避）（目的志向）（簡単でしょ？）｝の構成だとなおよいです。
-例：ジャンル不問ですし（問題回避）、ほかの人の面白そうな本と出合えるかもしれません。（目的志向）気軽にご参加ください～！（簡単でしょ）
+以下、例です。( )でくくった文字は、提案モデルの説明なので、文章にしないでください。
 
-タイトル: {title}
-説明: {description}
+例：📚 明日も「{event['title']}」やります！
 
-一言紹介文:
+    ジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！
+    
 """
-
     try:
         model = genai.GenerativeModel(model_name="models/gemini-1.5-flash")
         response = model.generate_content(prompt)
@@ -143,9 +146,7 @@ async def post_to_discord(event):
         channel = client.get_channel(CHANNEL_ID)
         if channel:
             summary = generate_summary(event)
-            msg = f"""📚 明日の朝も「{event['title']}」やります！
-
-{summary}
+            msg = f"""{summary}
 
 {event['url']}"""
             await channel.send(msg)
