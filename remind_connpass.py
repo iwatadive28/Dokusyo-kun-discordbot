@@ -5,13 +5,41 @@ import os
 import discord
 import asyncio
 from dotenv import load_dotenv
-from dateutil import parser  # ← 追加
+from dateutil import parser
+import google.generativeai as genai  # ← 追加
 
 load_dotenv()
 
 DISCORD_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID_TEST"])
 CONNPASS_API_KEY = os.environ["CONNPASS_API_KEY"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]  # ← 追加
+
+genai.configure(api_key=GEMINI_API_KEY)  # ← 追加
+
+# 一言紹介文を生成（Gemini使用）
+def generate_summary(event):
+    title = event.get("title", "")
+    description = event.get("description", "")
+
+    prompt = f"""
+以下はイベントのタイトルと説明です。このイベントについて、参加を促すような、砕けすぎず・真面目すぎない一言紹介文を1つ作ってください（50文字以内で、ですます調／敬体）:
+提案モデル｛（提案）（問題回避）（目的志向）（簡単でしょ？）｝の構成だとなおよいです。
+例：ジャンル不問ですし（問題回避）、ほかの人の面白そうな本と出合えるかもしれません。（目的志向）気軽にご参加ください～！（簡単でしょ）
+
+タイトル: {title}
+説明: {description}
+
+一言紹介文:
+"""
+
+    try:
+        model = genai.GenerativeModel(model_name="models/gemini-1.5-flash")
+        response = model.generate_content(prompt)
+        return response.text.strip()
+    except Exception as e:
+        print(f"[ERROR] Gemini API エラー: {e}")
+        return "ぜひご参加ください！"
 
 # JSTの明日の日付（年・月・日）
 def get_tomorrow_jst():
@@ -45,7 +73,7 @@ def fetch_upcoming_reading_events(debug=False):
     for ev in data.get("events", []):
         if "読書会" in ev.get("title", ""):
             try:
-                start_time = parser.isoparse(ev["started_at"])  # ← 修正
+                start_time = parser.isoparse(ev["started_at"])
                 if start_time.date() == tomorrow:
                     events.append(ev)
             except Exception as e:
@@ -90,7 +118,7 @@ def fetch_reading_events_next_week(debug=False):
     for ev in data.get("events", []):
         if "読書会" in ev.get("title", ""):
             try:
-                start_time = parser.isoparse(ev["started_at"])  # ← 修正
+                start_time = parser.isoparse(ev["started_at"])
                 start_date = start_time.date()
                 if today <= start_date <= week_later:
                     events.append(ev)
@@ -114,8 +142,11 @@ async def post_to_discord(event):
         print(f"[INFO] Discord bot logged in as {client.user}")
         channel = client.get_channel(CHANNEL_ID)
         if channel:
-            msg = f"""明日の朝も「{event['title']}」やります！
-ジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！
+            summary = generate_summary(event)
+            msg = f"""📚 明日の朝も「{event['title']}」やります！
+
+{summary}
+
 {event['url']}"""
             await channel.send(msg)
             print(f"[INFO] メッセージを送信しました: {event['title']}")
