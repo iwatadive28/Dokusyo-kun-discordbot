@@ -2,3 +2,5 @@ requests
 python-dotenv
 discord.py
 google-generativeai
+pytz
+python-dateutil
