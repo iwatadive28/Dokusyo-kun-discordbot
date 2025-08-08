@@ -21,20 +21,27 @@ genai.configure(api_key=GEMINI_API_KEY)  # ← 追加
 def generate_summary(event):
     title = event.get("title", "")
     description = event.get("description", "")
+    started_at = event.get("started_at", "")
 
     prompt = f"""
 以下はイベントのタイトルと説明です。
 - タイトル: {title}
 - 説明: {description}
+- 日時: {started_at}（JST）
 
-このイベントについて、参加を促すような、砕けすぎず・真面目すぎない一言紹介文を1つ作ってください（100文字以内で、ですます調／敬体）
-提案モデル｛（提案）（問題回避）（目的志向）（簡単でしょ？）｝の構成だとなおよいです。
-以下、例です。( )でくくった文字は、提案モデルの説明なので、文章にしないでください。
+このイベントについて、参加を促すような「やわらかく親しみやすい一言紹介文」を日本語で1つ作ってください（100文字以内、敬体、句点あり）。文章はひとつにまとめてください。
 
+・提案型で始め、読書のハードルを下げる表現や利点、楽しさ、参加しやすさを盛り込んでください。
+・テンプレートのようにならず、毎回少しずつ表現が違うようにしてください。
+・例示されている「提案モデル（提案→問題回避→目的志向→簡単でしょ？）」を意識して構成しても構いませんが、それを説明する必要はありません。
+- はじめに「（いつ）に『{title}』やります！」というリード文を入れてください。
+
+【例文（あくまで参考）】
 例：📚 明日も「{event['title']}」やります！
-
-    ジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！
     
+    読書の時間を共有しませんか？ジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！
+   
+一言紹介文を以下に出力してください：
 """
     try:
         model = genai.GenerativeModel(model_name="models/gemini-1.5-flash")
@@ -136,6 +143,41 @@ def fetch_reading_events_next_week(debug=False):
 
     return events
 
+# 汎用的な読書会イベント取得(days日以内)
+def fetch_reading_events(days=7, debug=False):
+    url = "https://connpass.com/api/v2/events/?subdomain=challenge-club&count=50&order=2"
+    headers = {
+        "X-API-Key": CONNPASS_API_KEY,
+        "User-Agent": "dokusyo-kun-bot/0.1 (+https://github.com/iwatadive28/Dokusyo-kun-discordbot)"
+    }
+    response = requests.get(url, headers=headers)
+    if debug:
+        print(f"[DEBUG] API status code: {response.status_code}")
+        print(f"[DEBUG] API response text: {response.text[:300]}...")
+    try:
+        data = response.json()
+    except Exception as e:
+        print(f"[ERROR] JSON decode failed: {e}")
+        return []
+    today = datetime.now(pytz.timezone("Asia/Tokyo")).date()
+    limit_date = today + timedelta(days=days)
+    events = []
+    for ev in data.get("events", []):
+        if "読書会" in ev.get("title", ""):
+            try:
+                start_time = parser.isoparse(ev["started_at"])
+                start_date = start_time.date()
+                if today <= start_date <= limit_date:
+                    events.append(ev)
+            except Exception as e:
+                print(f"[WARN] 日付変換エラー: {e}")
+                continue
+    if debug:
+        print(f"[DEBUG] 今後{days}日以内の読書会イベント数: {len(events)}")
+    return events
+
+# Discordに投稿
+
 # Discordに投稿
 async def post_to_discord(event):
     client = discord.Client(intents=discord.Intents.default())
@@ -159,11 +201,20 @@ async def post_to_discord(event):
 
 # Lambda用
 def lambda_handler(event, context):
-    events = fetch_upcoming_reading_events()
+    days = event.get("days", 7)
+    events = fetch_reading_events(days)
     if events:
         asyncio.run(post_to_discord(events[0]))
+        return {
+            "statusCode": 200,
+            "body": f"Sent reminder for {len(events)} events within {days} days"
+        }
     else:
-        print("該当する読書会イベントは見つかりませんでした。")
+        print(f"該当する読書会イベントは見つかりませんでした (within {days} days)。")
+        return {
+            "statusCode": 200,
+            "body": f"No events found within {days} days"
+        }
 
 # ローカル確認用
 def main():

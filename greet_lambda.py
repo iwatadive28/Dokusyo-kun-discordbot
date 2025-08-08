@@ -1,9 +1,10 @@
 import os
 import discord
 import asyncio
+import remind_connpass
 
 DISCORD_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
-CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
+CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID_TEST"])
 
 MESSAGES = {
     "day_before": "明日の朝も「もくもく読書会」やります！\nジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！",
@@ -45,6 +46,8 @@ def lambda_handler(event, context):
         }
 
     print(f"🟢 使用モード: {mode}")
+    if mode == "day_before":
+        return remind_connpass.lambda_handler(event, context)
     asyncio.run(send_message(mode))
     return {
         "statusCode": 200,
