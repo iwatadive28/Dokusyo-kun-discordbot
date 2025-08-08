@@ -2,4 +2,6 @@
 .env
 messages.txt
 lambda_package
-lambda.zip
+lambda_pkg
+*.zip
+memo/
