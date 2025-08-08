@@ -4,10 +4,11 @@ import asyncio
 import remind_connpass
 
 DISCORD_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
-CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID_TEST"])
+CHANNEL_ID_DOKUSHO = int(os.environ["DISCORD_CHANNEL_ID_TEST"])
+CHANNEL_ID_REMIND  = int(os.environ["DISCORD_CHANNEL_ID_REMIND"])
 
 MESSAGES = {
-    "day_before": "明日の朝も「もくもく読書会」やります！\nジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！",
+    "remind": "明日の朝も「もくもく読書会」やります！\nジャンル不問ですし、ほかの人の面白そうな本と出合えるかもしれません。気軽にご参加ください～！",
     "start_notice": "おはようございます☀ 今日ももくもく読書していきましょう！\n\n「読む本のタイトル or 内容」を軽く投稿してください。\n例：「○○の設計思想（3章から）読みます」\n\n📖読書スタート📖",
     "end_notice": "終了5分前～アウトプットタイムです\n読んだ内容や感想・学びを共有（短くてもOK！）"
 }
@@ -19,7 +20,7 @@ async def send_message(mode):
     @client.event
     async def on_ready():
         print(f"✅ Discordに接続成功！モード: {mode}")
-        channel = await client.fetch_channel(CHANNEL_ID)
+        channel = await client.fetch_channel(CHANNEL_ID_DOKUSHO)
         await channel.send(MESSAGES.get(mode, f"（未定義モード: {mode}）"))
         await client.close()
 
@@ -46,7 +47,7 @@ def lambda_handler(event, context):
         }
 
     print(f"🟢 使用モード: {mode}")
-    if mode == "day_before":
+    if mode == "remind":
         return remind_connpass.lambda_handler(event, context)
     asyncio.run(send_message(mode))
     return {

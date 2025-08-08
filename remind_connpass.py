@@ -11,7 +11,7 @@ import google.generativeai as genai  # ← 追加
 load_dotenv()
 
 DISCORD_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
-CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID_TEST"])
+CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID_REMIND"])
 CONNPASS_API_KEY = os.environ["CONNPASS_API_KEY"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]  # ← 追加
 
